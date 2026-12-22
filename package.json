@@ -1,0 +1,9 @@
+{
+  "name": "human-check",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Self-hosted human verification gate with its own challenge and signed session cookie",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

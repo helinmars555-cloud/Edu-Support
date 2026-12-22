@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Human Check</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #5b6478;
+      --line: #e2e8f0;
+      --accent: #4f46e5;
+      --accent-soft: #eef2ff;
+      --danger: #b91c1c;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(800px 500px at 15% -10%, rgba(79, 70, 229, 0.18), transparent 60%),
+        radial-gradient(700px 450px at 95% 10%, rgba(14, 165, 233, 0.14), transparent 60%),
+        var(--bg);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .gate-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--card);
+      border-radius: 18px;
+      padding: 34px 30px 28px;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
+      text-align: center;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border-radius: 999px;
+      padding: 7px 13px;
+      margin-bottom: 18px;
+    }
+    .badge-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+    h1 { margin: 0 0 10px; font-size: 22px; letter-spacing: -0.4px; }
+    .lead { margin: 0 0 22px; color: var(--muted); font-size: 14px; line-height: 1.6; }
+
+    .captcha-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+    canvas#captcha {
+      width: 240px;
+      height: 84px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: #f8fafc;
+      display: block;
+    }
+    .answer-row {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+      max-width: 300px;
+    }
+    #answer {
+      flex: 1;
+      min-width: 0;
+      font-size: 16px;
+      padding: 11px 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      outline: none;
+      color: var(--text);
+      background: #fff;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    #answer:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px var(--accent-soft);
+    }
+    .verify-btn {
+      border: 0;
+      cursor: pointer;
+      border-radius: 10px;
+      padding: 0 20px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff;
+      background: linear-gradient(135deg, #6366f1, #4f46e5);
+      box-shadow: 0 8px 20px rgba(79, 70, 229, 0.35);
+      transition: transform .12s, opacity .15s;
+    }
+    .verify-btn:hover { transform: translateY(-1px); }
+    .verify-btn:disabled { opacity: .55; cursor: not-allowed; transform: none; }
+
+    .refresh-row {
+      margin-top: 10px;
+      font-size: 12.5px;
+    }
+    .refresh-btn {
+      background: none;
+      border: 0;
+      padding: 0;
+      color: var(--accent);
+      cursor: pointer;
+      font-size: 12.5px;
+      text-decoration: underline dotted;
+    }
+    .status {
+      min-height: 20px;
+      margin-top: 12px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .status.error { color: var(--danger); }
+    .status.success { color: #047857; }
+
+    /* Honeypot field: hidden from humans, tempting for bots. */
+    .hp-field {
+      position: absolute;
+      left: -9999px;
+      top: -9999px;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      opacity: 0;
+    }
+
+    .fineprint {
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      font-size: 12px;
+      color: #8a93a6;
+      line-height: 1.55;
+    }
+  </style>
+</head>
+<body>
+  <main class="gate-card">
+    <div class="badge"><span class="badge-dot"></span> Human Check</div>
+    <h1>Verify you are human</h1>
+    <p class="lead">Solve the quick question below to continue to the page.</p>
+
+    <form id="verifyForm" autocomplete="off" novalidate>
+      <div class="captcha-box">
+        <canvas id="captcha" width="240" height="84" role="img" aria-label="Security question"></canvas>
+        <div class="answer-row">
+          <input id="answer" name="answer" type="text" inputmode="numeric" pattern="[0-9-]*"
+                 maxlength="4" placeholder="Answer" aria-label="Answer to the question" required />
+          <button class="verify-btn" id="verifyBtn" type="submit">Verify</button>
+        </div>
+      </div>
+
+      <!-- Honeypot: invisible to people, bots often fill it in. -->
+      <div class="hp-field" aria-hidden="true">
+        <label for="website">Leave this field empty</label>
+        <input id="website" name="website" type="text" tabindex="-1" autocomplete="off" />
+      </div>
+
+      <div class="refresh-row">
+        Can't read it? <button class="refresh-btn" id="refreshBtn" type="button">Get a new question</button>
+      </div>
+
+      <div class="status" id="status" role="status" aria-live="polite"></div>
+    </form>
+
+    <div class="fineprint">
+      This check runs on this site's own server — no third-party verification service. It does not collect personal information.
+    </div>
+  </main>
+
+  <script>
+    // Server injects a base64-encoded JSON payload: { id, a, b, op }.
+    var CHALLENGE = JSON.parse(atob("__CHALLENGE_PAYLOAD__"));
+
+    var canvas = document.getElementById('captcha');
+    var ctx = canvas.getContext('2d');
+    var form = document.getElementById('verifyForm');
+    var answerInput = document.getElementById('answer');
+    var verifyBtn = document.getElementById('verifyBtn');
+    var statusEl = document.getElementById('status');
+
+    function setStatus(text, kind) {
+      statusEl.textContent = text;
+      statusEl.className = 'status' + (kind ? ' ' + kind : '');
+    }
+
+    function rand(min, max) { return Math.random() * (max - min) + min; }
+
+    function drawChallenge() {
+      var w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, w, h);
+
+      // Background noise dots
+      for (var i = 0; i < 55; i++) {
+        ctx.beginPath();
+        ctx.fillStyle = 'rgba(100, 116, 139, ' + rand(0.08, 0.22).toFixed(2) + ')';
+        ctx.arc(rand(0, w), rand(0, h), rand(0.6, 1.8), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Distracting curved lines
+      ctx.lineWidth = 1.2;
+      for (var j = 0; j < 4; j++) {
+        ctx.beginPath();
+        ctx.strokeStyle = 'rgba(79, 70, 229, ' + rand(0.12, 0.28).toFixed(2) + ')';
+        ctx.moveTo(rand(0, 30), rand(10, h - 10));
+        ctx.bezierCurveTo(rand(60, 120), rand(0, h), rand(140, 200), rand(0, h), rand(w - 30, w), rand(10, h - 10));
+        ctx.stroke();
+      }
+
+      // Draw the expression character by character with jitter
+      var text = CHALLENGE.a + ' ' + (CHALLENGE.op === '+' ? '+' : '-') + ' ' + CHALLENGE.b + ' = ?';
+      var fontSize = 30;
+      ctx.font = '700 ' + fontSize + 'px Arial, Helvetica, sans-serif';
+      ctx.textBaseline = 'middle';
+
+      var widths = [];
+      var total = 0;
+      for (var k = 0; k < text.length; k++) {
+        var cw = ctx.measureText(text[k]).width;
+        widths.push(cw);
+        total += cw + 3;
+      }
+      var x = Math.max(14, (w - total) / 2);
+
+      for (var c = 0; c < text.length; c++) {
+        var ch = text[c];
+        if (ch === ' ') { x += widths[c] + 3; continue; }
+        ctx.save();
+        ctx.translate(x + widths[c] / 2, h / 2 + rand(-6, 6));
+        ctx.rotate(rand(-0.16, 0.16));
+        ctx.fillStyle = c % 2 === 0 ? '#0f172a' : '#312e81';
+        ctx.fillText(ch, -widths[c] / 2, 0);
+        ctx.restore();
+        x += widths[c] + 3;
+      }
+    }
+
+    drawChallenge();
+    answerInput.focus();
+
+    document.getElementById('refreshBtn').addEventListener('click', function () {
+      window.location.reload();
+    });
+
+    form.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      var value = answerInput.value.trim();
+      if (value === '') {
+        setStatus('Please enter your answer.', 'error');
+        answerInput.focus();
+        return;
+      }
+
+      verifyBtn.disabled = true;
+      setStatus('Checking…', '');
+
+      try {
+        var response = await fetch('/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: CHALLENGE.id,
+            answer: value,
+            website: document.getElementById('website').value
+          })
+        });
+        var data = null;
+        try { data = await response.json(); } catch (e) {}
+
+        if (response.ok && data && data.success) {
+          setStatus('Verified — loading page…', 'success');
+          window.location.reload();
+          return;
+        }
+
+        setStatus((data && data.error) || 'Verification failed. Please try again.', 'error');
+        if (data && data.code === 'expired') {
+          setTimeout(function () { window.location.reload(); }, 900);
+        } else {
+          verifyBtn.disabled = false;
+          answerInput.value = '';
+          answerInput.focus();
+        }
+      } catch (err) {
+        setStatus('Network error. Please try again.', 'error');
+        verifyBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
